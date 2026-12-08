@@ -372,21 +372,25 @@ static void screen_opengl_render_doit(OGLRender *oglrender, RenderResult *rr)
       }
     }
     else {
+      const eV3DOffscreenDrawFlag draw_flags = V3D_OFSDRAW_SHOW_ANNOTATION |
+                                               V3D_OFSDRAW_NO_WORLD_BACKGROUND_OVERRIDE |
+                                               V3D_OFSDRAW_NO_SHADING_OVERRIDE;
       ibuf_view = ED_view3d_draw_offscreen_imbuf_simple(depsgraph,
                                                         scene,
                                                         nullptr,
-                                                        OB_SOLID,
+                                                        eDrawType(scene->display.shading.type),
                                                         scene->camera,
                                                         sizex,
                                                         sizey,
                                                         ImBufFlags::FloatData,
-                                                        V3D_OFSDRAW_SHOW_ANNOTATION,
+                                                        draw_flags,
                                                         alpha_mode,
                                                         viewname,
                                                         oglrender->ofs,
                                                         oglrender->viewport,
                                                         err_out);
-      camera = scene->camera;
+      camera = BKE_camera_multiview_render(
+          *oglrender->bmain, oglrender->scene, scene->camera, viewname);
     }
 
     if (ibuf_view) {
@@ -744,8 +748,8 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
     is_view_context = false;
   }
   else {
-    /* ensure we have a 3d view */
-    if (!ED_view3d_context_activate(C)) {
+    /* ensure we have a 3d view when view_context is enabled */
+    if (is_view_context && !ED_view3d_context_activate(C)) {
       RNA_boolean_set(op->ptr, "view_context", false);
       is_view_context = false;
     }

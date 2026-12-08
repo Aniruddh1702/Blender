@@ -1878,6 +1878,7 @@ if(WITH_UI_TESTS)
     test_render.interactive_rendering_cycles
     test_render.interactive_rendering_eevee
     test_render.animation_rendering_and_player
+    test_render.viewport_render_without_view_context
     test_bpy_types.unregister_referenced_type
     test_drag_interactions.view3d_object_drag
     test_drag_interactions.viewport_navigation_drags

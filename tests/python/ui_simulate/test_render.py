@@ -207,3 +207,117 @@ def animation_rendering_and_player():
     import tempfile
     with tempfile.TemporaryDirectory(prefix="blender_test_render_") as temp_dir:
         yield from _animation_rendering_and_player(temp_dir)
+
+
+def _viewport_render_without_view_context(temp_dir):
+    import bpy
+    from pathlib import Path
+
+    _, t, window = ui.test_window()
+    scene = window.scene
+    rd = scene.render
+    rd.resolution_x = 64
+    rd.resolution_y = 64
+    rd.resolution_percentage = 100
+    rd.image_settings.media_type = 'IMAGE'
+    rd.image_settings.file_format = 'PNG'
+    rd.image_settings.color_mode = 'RGBA'
+
+    world = scene.world
+    world.use_nodes = False
+    world.color = (0.0, 0.0, 1.0)
+
+    # Set distinct 3D Viewport settings to ensure view_context=False ignores them.
+    view3d_area = ui.get_window_area_by_type(window, 'VIEW_3D')
+    v3d = view3d_area.spaces.active
+    v3d.shading.type = 'SOLID'
+    v3d.shading.light = 'FLAT'
+    v3d.shading.color_type = 'SINGLE'
+    v3d.shading.single_color = (0.0, 0.0, 1.0)
+    v3d.shading.background_type = 'VIEWPORT'
+    v3d.shading.background_color = (0.0, 0.0, 1.0)
+    yield
+
+    def render_and_sample(name):
+        filepath = Path(temp_dir) / f"{name}.png"
+        rd.filepath = str(filepath)
+        bpy.ops.render.opengl(write_still=True, view_context=False)
+        t.assertTrue(filepath.exists(), f"Output image not written for {name}")
+        img = bpy.data.images.load(str(filepath))
+        try:
+            px = img.pixels[:]
+            corner = px[0:4]
+            center_idx = (32 * 64 + 32) * 4
+            center = px[center_idx:center_idx + 4]
+        finally:
+            bpy.data.images.remove(img)
+        return corner, center
+
+    # 1. Solid mode with scene single color (red) and viewport background (green).
+    shading = scene.display.shading
+    shading.type = 'SOLID'
+    shading.light = 'FLAT'
+    shading.color_type = 'SINGLE'
+    shading.single_color = (1.0, 0.0, 0.0)
+    shading.background_type = 'VIEWPORT'
+    shading.background_color = (0.0, 1.0, 0.0)
+    corner, center = render_and_sample("solid_viewport_bg")
+    t.assertGreater(corner[1], corner[0] + 0.2)
+    t.assertGreater(corner[1], corner[2] + 0.2)
+    t.assertGreater(center[0], center[1] + 0.4)
+
+    # 2. Solid mode with world background (blue).
+    shading.background_type = 'WORLD'
+    corner, center = render_and_sample("solid_world_bg")
+    t.assertGreater(corner[2], corner[0] + 0.4)
+    t.assertGreater(corner[2], corner[1] + 0.2)
+    t.assertGreater(center[0], center[1] + 0.4)
+
+    # 3. Wireframe mode should not fill the cube center with solid red.
+    shading.type = 'WIREFRAME'
+    shading.background_type = 'VIEWPORT'
+    shading.background_color = (0.0, 1.0, 0.0)
+    corner, center = render_and_sample("wireframe")
+    t.assertGreater(corner[1], corner[0] + 0.2)
+    t.assertGreater(center[1], 0.4)
+
+    # 4. Workbench Rendered mode inherits scene shading and viewport background.
+    rd.engine = 'BLENDER_WORKBENCH'
+    shading.type = 'RENDERED'
+    corner, center = render_and_sample("workbench_rendered")
+    t.assertGreater(corner[1], corner[0] + 0.2)
+    t.assertGreater(center[0], center[1] + 0.4)
+
+    # 5. Material Preview mode inherits scene.display.shading (non-black with studio light).
+    rd.engine = 'BLENDER_EEVEE'
+    shading.type = 'MATERIAL'
+    shading.use_scene_lights = False
+    shading.use_scene_world = False
+    corner, center = render_and_sample("material_preview")
+    t.assertGreater(max(center[0], center[1], center[2]), 0.1)
+
+    # 6. EEVEE Rendered mode inherits render_pass from scene.display.shading.
+    shading.type = 'RENDERED'
+    shading.render_pass = 'AO'
+    corner, center = render_and_sample("eevee_ao")
+    t.assertLess(max(corner[0], corner[1], corner[2]), 0.05)
+    t.assertGreater(center[0], 0.5)
+
+    # 7. Rendering without any VIEW_3D area in the screen uses scene settings.
+    for area in window.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.type = 'PROPERTIES'
+    yield
+    shading.type = 'SOLID'
+    shading.background_type = 'VIEWPORT'
+    shading.background_color = (0.0, 1.0, 0.0)
+    corner, center = render_and_sample("no_view3d_area")
+    t.assertGreater(corner[1], corner[0] + 0.2)
+    t.assertGreater(center[0], center[1] + 0.4)
+    yield
+
+
+def viewport_render_without_view_context():
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="blender_test_viewport_render_") as temp_dir:
+        yield from _viewport_render_without_view_context(temp_dir)

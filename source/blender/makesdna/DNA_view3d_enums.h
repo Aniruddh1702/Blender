@@ -26,6 +26,9 @@ enum eV3DOffscreenDrawFlag : int {
   /* By default, the viewport background is set to use the world.
    * In some specific case, we want to use the actual setting from the viewport or scene data. */
   V3D_OFSDRAW_NO_WORLD_BACKGROUND_OVERRIDE = (1 << 8),
+  /* Preserve shading flags and render pass from scene or override settings instead of forcing
+   * preview defaults in Material/Rendered modes. */
+  V3D_OFSDRAW_NO_SHADING_OVERRIDE = (1 << 9),
 };
 ENUM_OPERATORS(eV3DOffscreenDrawFlag)
 

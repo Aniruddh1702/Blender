@@ -500,6 +500,27 @@ static void blo_update_defaults_scene(Main *bmain, Scene *scene)
   scene->eevee.fast_gi_thickness_near = 0.1f; /* Default from versioning is not 0.1f. */
 
   copy_v3_v3(scene->display.light_direction, float3(M_SQRT1_3));
+  if (scene->display.shading.wire_color_type == V3D_SHADING_MATERIAL_COLOR) {
+    scene->display.shading.wire_color_type = V3D_SHADING_SINGLE_COLOR;
+  }
+  if (scene->display.shading.studiolight_intensity == 0.0f) {
+    scene->display.shading.studiolight_intensity = 1.0f;
+  }
+  if (scene->display.shading.curvature_ridge_factor == 0.0f) {
+    scene->display.shading.curvature_ridge_factor = 1.0f;
+  }
+  if (scene->display.shading.curvature_valley_factor == 0.0f) {
+    scene->display.shading.curvature_valley_factor = 1.0f;
+  }
+  if (scene->display.shading.cavity_type == V3D_SHADING_CAVITY_SSAO) {
+    scene->display.shading.cavity_type = V3D_SHADING_CAVITY_CURVATURE;
+  }
+  if (scene->display.shading.background_type != V3D_SHADING_BACKGROUND_VIEWPORT &&
+      is_zero_v3(scene->display.shading.background_color))
+  {
+    copy_v3_fl(scene->display.shading.background_color, 0.05f);
+  }
+  scene->display.shading.flag |= V3D_SHADING_SCENE_LIGHTS_RENDER | V3D_SHADING_SCENE_WORLD_RENDER;
   copy_v2_fl2(scene->safe_areas.title, 0.1f, 0.05f);
   copy_v2_fl2(scene->safe_areas.action, 0.035f, 0.035f);
 
